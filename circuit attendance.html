@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>QR Scanner 🇵🇭</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #0038A8; /* Blue */
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    h1 {
+      font-size: 1.8em;
+      margin: 20px 0 10px;
+      color: #FFD700; /* Yellow */
+      text-align: center;
+    }
+
+    #reader {
+      width: 90%;
+      max-width: 320px;
+      margin: 10px auto;
+      background-color: white;
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .button-group {
+      width: 100%;
+      max-width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 20px auto;
+    }
+
+    button {
+      padding: 16px;
+      font-size: 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    button.scan {
+      background-color: #CE1126; /* Red */
+      color: white;
+    }
+
+    button.stop {
+      background-color: #FFD700; /* Yellow */
+      color: #0038A8;
+    }
+
+    button.report {
+      background-color: #FFFFFF; /* White */
+      color: #0038A8;
+    }
+
+    #report {
+      width: 90%;
+      max-width: 320px;
+      margin: 10px auto 30px;
+      background-color: white;
+      color: #0038A8;
+      padding: 15px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+  </style>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+  <h1>📱 QR Scanner 🇵🇭</h1>
+  <div id="reader"></div>
+
+  <div class="button-group">
+    <button class="scan" onclick="startScanner()">🔍 Start Scan</button>
+    <button class="stop" onclick="stopScanner()">🛑 Stop Scan</button>
+    <button class="report" onclick="viewReport()">📋 View Report</button>
+    <button class="report" onclick="exportCSV()">📤 Export CSV</button>
+  </div>
+
+  <div id="report"></div>
+
+  <script>
+    let scanner;
+    let lastScanTime = 0;
+
+    function getToday() {
+      return new Date().toISOString().split("T")[0];
+    }
+
+    function startScanner() {
+      scanner = new Html5Qrcode("reader");
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        qrCodeMessage => {
+          const now = Date.now();
+          if (now - lastScanTime < 2000) return;
+          lastScanTime = now;
+
+          const today = getToday();
+          const stored = JSON.parse(localStorage.getItem("scannedCodes")) || {};
+          if (!stored[today]) stored[today] = [];
+
+          if (!stored[today].includes(qrCodeMessage)) {
+            stored[today].push(qrCodeMessage);
+            localStorage.setItem("scannedCodes", JSON.stringify(stored));
+            alert("✅ Scan recorded: " + qrCodeMessage);
+          } else {
+            alert("ℹ️ Already scanned: " + qrCodeMessage);
+          }
+        },
+        errorMessage => {
+          // Ignore scan errors
+        }
+      ).catch(err => {
+        console.error("Scanner error", err);
+        alert("Camera access failed. Please allow permissions.");
+      });
+    }
+
+    function stopScanner() {
+      if (scanner) {
+        scanner.stop().then(() => {
+          scanner.clear();
+        }).catch(err => {
+          console.error("Stop error", err);
+        });
+      }
+    }
+
+    function viewReport() {
+      const today = getToday();
+      const stored = JSON.parse(localStorage.getItem("scannedCodes")) || {};
+      const scannedToday = stored[today] || [];
+
+      const reportDiv = document.getElementById("report");
+      if (scannedToday.length === 0) {
+        reportDiv.innerHTML = "<p>No scans today.</p>";
+      } else {
+        reportDiv.innerHTML = `<h3>📋 ${scannedToday.length} Scans Today:</h3><ul>` +
+          scannedToday.map(code => `<li>${code}</li>`).join("") +
+          "</ul>";
+      }
+    }
+
+    function exportCSV() {
+      const today = getToday();
+      const stored = JSON.parse(localStorage.getItem("scannedCodes")) || {};
+      const scannedToday = stored[today] || [];
+
+      if (scannedToday.length === 0) {
+        alert("No scans to export today.");
+        return;
+      }
+
+      let csvContent = "data:text/csv;charset=utf-8,QR Code\n";
+      scannedToday.forEach(code => {
+        csvContent += code + "\n";
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `qr_scans_${today}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>

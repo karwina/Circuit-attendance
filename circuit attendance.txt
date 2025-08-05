@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Attendance Scanner</title>
+</head>
+<body>
+    <h2>📋 Daily Attendance</h2>
+    <form method="POST">
+        <label for="user_id">Enter ID:</label>
+        <input type="text" id="user_id" name="user_id" required>
+        <button type="submit">Scan</button>
+    </form>
+    <p>{{ message }}</p>
+</body>
